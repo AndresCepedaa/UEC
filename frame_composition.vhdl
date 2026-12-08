@@ -57,33 +57,26 @@ architecture Behavioral of frame_composition is
     signal vend     : std_logic;  
 
     -- QR Matrix & Region signals (200x200 px = 25x25 modules of 8x8 px)
-    signal box1_x : unsigned(9 downto 0);
-    signal box1_y : unsigned(9 downto 0);
+    signal box_x : unsigned(9 downto 0);
+    signal box_y : unsigned(9 downto 0);
     signal mod1_x : integer range 0 to 31;
     signal mod1_y : integer range 0 to 31;
     signal is_finder_box1 : boolean;
 
     -- Function to determine if a (mod_x, mod_y) module belongs to a Finder Pattern (7x7)
     function is_finder(x : integer; y : integer) return boolean is
-        variable in_tl : boolean;
-        variable in_tr : boolean;
-        variable in_bl : boolean;
-        variable lx, ly : integer;
+    variable lx, ly : integer;
     begin
         -- Top-Left Finder: x in [0..6], y in [0..6]
-        in_tl := (x >= 0 and x <= 6 and y >= 0 and y <= 6);
-        -- Top-Right Finder: x in [18..24], y in [0..6]
-        in_tr := (x >= 18 and x <= 24 and y >= 0 and y <= 6);
-        -- Bottom-Left Finder: x in [0..6], y in [18..24]
-        in_bl := (x >= 0 and x <= 6 and y >= 18 and y <= 24);
-
-        if in_tl then
+        if (x >= 0 and x <= 6 and y >= 0 and y <= 6) then
             lx := x;
             ly := y;
-        elsif in_tr then
+        -- Top-Right Finder: x in [18..24], y in [0..6]
+        elsif (x >= 18 and x <= 24 and y >= 0 and y <= 6) then
             lx := x - 18;
             ly := y;
-        elsif in_bl then
+        -- Bottom-Left Finder: x in [0..6], y in [18..24]
+        elsif (x >= 0 and x <= 6 and y >= 18 and y <= 24) then
             lx := x;
             ly := y - 18;
         else
@@ -93,7 +86,7 @@ architecture Behavioral of frame_composition is
         -- Local 7x7 Finder pattern check:
         -- Outer 7x7 border (lx=0,6 or ly=0,6) OR inner 3x3 core (lx in 2..4 and ly in 2..4)
         if (lx = 0 or lx = 6 or ly = 0 or ly = 6) or
-           (lx >= 2 and lx <= 4 and ly >= 2 and ly <= 4) then
+        (lx >= 2 and lx <= 4 and ly >= 2 and ly <= 4) then
             return true;  -- Black module
         else
             return false; -- White ring module
@@ -146,14 +139,11 @@ begin
 
     header_en <= '1' when unsigned(pixel_y) < 60 and unsigned(pixel_x) < 640 else '0';
 
-    -- Coordinate mapping for Box 1 (X in [10..209], Y in [60..259] -> 200x200 px)
-    box1_x <= unsigned(pixel_xd) - 10;
-    box1_y <= unsigned(pixel_yd) - 60;
-
     -- Module index (0 to 24) = offset / 8 (bits 7 downto 3)
-    mod1_x <= to_integer(box1_x(7 downto 3));
-    mod1_y <= to_integer(box1_y(7 downto 3));
-
+    --mod1_x <= to_integer(box_x(7 downto 3));
+    --mod1_y <= to_integer(box_y(7 downto 3));
+    mod_x <= to_integer(box_x) / 8;
+    mod_y <= to_integer(box_y) / 8;
     -- Check if current module in Box 1 is a black finder block
     is_finder_box1 <= is_finder(mod1_x, mod1_y);
 
@@ -170,6 +160,9 @@ begin
           -- Box 1 (Row 1, Col 1): QR Stage 1 -> Finder Patterns
           elsif unsigned(pixel_yd) >= 60 and unsigned(pixel_yd) < 260 and
                 unsigned(pixel_xd) >= 10 and unsigned(pixel_xd) < 210 then
+            -- Coordinate mapping for Box 1 (X in [10..209], Y in [60..259] -> 200x200 px)
+                box_x <= unsigned(pixel_xd) - 10;
+                box_y <= unsigned(pixel_yd) - 60;
               if is_finder_box1 then
                   -- Black module
                   VGA_R <= (others => '0');
@@ -185,6 +178,8 @@ begin
           -- Box 2 (Row 1, Col 2): Green placeholder
           elsif unsigned(pixel_yd) >= 60 and unsigned(pixel_yd) < 260 and
                 unsigned(pixel_xd) >= 220 and unsigned(pixel_xd) < 420 then
+                box_x <= unsigned(pixel_xd) - 220;
+                box_y <= unsigned(pixel_yd) - 60;
               VGA_R <= (others => '0');
               VGA_G <= (others => '1');
               VGA_B <= (others => '0');
@@ -192,6 +187,8 @@ begin
           -- Box 3 (Row 1, Col 3): Blue placeholder
           elsif unsigned(pixel_yd) >= 60 and unsigned(pixel_yd) < 260 and
                 unsigned(pixel_xd) >= 430 and unsigned(pixel_xd) < 630 then
+                box_y <= unsigned(pixel_yd) - 60;
+                box_x <= unsigned(pixel_xd) - 430;
               VGA_R <= (others => '0');
               VGA_G <= (others => '0');
               VGA_B <= (others => '1');
@@ -199,6 +196,8 @@ begin
           -- Box 4 (Row 2, Col 1): Green placeholder
           elsif unsigned(pixel_yd) >= 270 and unsigned(pixel_yd) < 470 and
                 unsigned(pixel_xd) >= 10 and unsigned(pixel_xd) < 210 then
+                box_y <= unsigned(pixel_yd) - 270;
+                box_x <= unsigned(pixel_xd) - 10;
               VGA_R <= (others => '0');
               VGA_G <= (others => '1');
               VGA_B <= (others => '0');
@@ -206,6 +205,8 @@ begin
           -- Box 5 (Row 2, Col 2): Blue placeholder
           elsif unsigned(pixel_yd) >= 270 and unsigned(pixel_yd) < 470 and
                 unsigned(pixel_xd) >= 220 and unsigned(pixel_xd) < 420 then
+                box_y <= unsigned(pixel_yd) - 270;
+                box_x <= unsigned(pixel_xd) - 220;
               VGA_R <= (others => '0');
               VGA_G <= (others => '0');
               VGA_B <= (others => '1');
@@ -213,6 +214,8 @@ begin
           -- Box 6 (Row 2, Col 3): Red placeholder
           elsif unsigned(pixel_yd) >= 270 and unsigned(pixel_yd) < 470 and
                 unsigned(pixel_xd) >= 430 and unsigned(pixel_xd) < 630 then
+                box_y <= unsigned(pixel_yd) - 270;
+                box_x <= unsigned(pixel_xd) - 430;
               VGA_R <= (others => '1');
               VGA_G <= (others => '0');
               VGA_B <= (others => '0');
